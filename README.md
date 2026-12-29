@@ -21,6 +21,8 @@ slskd runs as a daemon or Docker container in your network (or in the cloud!) an
 
 Search for things just like you're used to with the official Soulseek client.  slskd makes it easy to enter multiple searches quickly.
 
+Click the star beside a search phrase to add it to your wishlist.  While connected, slskd checks one phrase at a time at the interval set by the Soulseek server, even when your browser is closed.  Open a wishlist entry to review matches and choose what to download.  Each entry keeps the latest response per user, prioritizing recent matches up to the default search limits.  Delete the entry to stop searching and clear its results.
+
 ![image](https://user-images.githubusercontent.com/17145758/193286989-30bd524d-81b6-4721-bd72-e4438c2b7b69.png)
 
 ### Results

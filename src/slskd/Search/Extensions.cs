@@ -121,6 +121,7 @@ namespace slskd.Search
             return query.Select(s => new Search()
             {
                 Id = s.Id,
+                IsWishlist = s.IsWishlist,
                 StartedAt = s.StartedAt,
                 EndedAt = s.EndedAt,
                 FileCount = s.FileCount,

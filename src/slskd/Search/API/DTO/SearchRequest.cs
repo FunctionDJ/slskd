@@ -59,6 +59,11 @@ namespace slskd.Search.API
         public bool? FilterResponses { get; set; }
 
         /// <summary>
+        ///     Gets or sets whether to save the phrase for recurring wishlist searches using default search options.
+        /// </summary>
+        public bool IsWishlist { get; set; }
+
+        /// <summary>
         ///     Gets or sets the maximum queue depth a peer may have in order for a response to be processed. (Default = 1000000).
         /// </summary>
         [Range(0, int.MaxValue)]
@@ -126,7 +131,12 @@ namespace slskd.Search.API
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
-            // todo: adjust this when additional search inputs are made available
+            if (IsWishlist && (FileLimit.HasValue || FilterResponses.HasValue || MaximumPeerQueueLength.HasValue ||
+                MinimumPeerUploadSpeed.HasValue || MinimumResponseFileCount.HasValue || ResponseLimit.HasValue || SearchTimeout.HasValue))
+            {
+                yield return new ValidationResult("Wishlist searches use default search options.", [nameof(IsWishlist)]);
+            }
+
             if (string.IsNullOrWhiteSpace(SearchText))
             {
                 yield return new ValidationResult("The field SearchText can not be null, empty, or consist of only whitespace", [nameof(SearchText)]);

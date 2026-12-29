@@ -7,9 +7,10 @@ import { Card, Icon, Loader, Table } from 'semantic-ui-react';
 const SearchList = ({
   connecting = false,
   error = undefined,
+  isWishlist = false,
   onRemove = () => {},
   onStop = () => {},
-  searches = {},
+  searches = [],
 }) => {
   return (
     <Card
@@ -40,7 +41,7 @@ const SearchList = ({
                     <Icon name="info circle" />
                   </Table.HeaderCell>
                   <Table.HeaderCell className="search-list-phrase">
-                    Search
+                    {isWishlist ? 'Wishlist' : 'Search'}
                   </Table.HeaderCell>
                   <Table.HeaderCell className="search-list-files">
                     Files
@@ -52,13 +53,13 @@ const SearchList = ({
                     Responses
                   </Table.HeaderCell>
                   <Table.HeaderCell className="search-list-started">
-                    Ended
+                    {isWishlist ? 'Last checked' : 'Ended'}
                   </Table.HeaderCell>
                   <Table.HeaderCell className="search-list-action" />
                 </Table.Row>
               </Table.Header>
               <Table.Body>
-                {Object.values(searches)
+                {[...searches]
                   .sort((a, b) => new Date(b.startedAt) - new Date(a.startedAt))
                   .map((search) => (
                     <SearchListRow

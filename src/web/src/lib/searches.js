@@ -12,8 +12,8 @@ export const remove = ({ id }) => {
   return api.delete(`/searches/${encodeURIComponent(id)}`);
 };
 
-export const create = ({ id, searchText }) => {
-  return api.post('/searches', { id, searchText });
+export const create = ({ id, isWishlist, searchText }) => {
+  return api.post('/searches', { id, isWishlist, searchText });
 };
 
 export const getStatus = async ({ id, includeResponses = false }) => {

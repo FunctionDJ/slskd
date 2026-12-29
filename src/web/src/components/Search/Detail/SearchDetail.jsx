@@ -28,6 +28,7 @@ const sortDropdownOptions = [
 const SearchDetail = ({
   creating,
   disabled,
+  onAddToWishlist,
   onCreate,
   onRemove,
   onStop,
@@ -52,16 +53,16 @@ const SearchDetail = ({
   const [resultFilters, setResultFilters] = useState('');
   const [displayCount, setDisplayCount] = useState(5);
 
-  // when the search transitions from !isComplete -> isComplete,
-  // fetch the results from the server
+  const lastCheck = search.isWishlist ? search.endedAt : undefined;
+
   useEffect(() => {
     const get = async () => {
       try {
-        setLoading(true);
+        if (!lastCheck) setLoading(true);
 
         // the results may not be ready yet.  this is very rare, but
         // if it happens the search will complete with no results.
-        await sleep(500);
+        if (!lastCheck) await sleep(500);
 
         const responses = await getResponses({ id });
         setResults(responses);
@@ -75,7 +76,7 @@ const SearchDetail = ({
     if (isComplete) {
       get();
     }
-  }, [id, isComplete]);
+  }, [id, isComplete, lastCheck]);
 
   // apply sorting and filters.  this can take a while for larger result
   // sets, so memoize it.
@@ -152,6 +153,7 @@ const SearchDetail = ({
         disabled={disabled}
         loaded={loaded}
         loading={loading}
+        onAddToWishlist={onAddToWishlist}
         onCreate={create}
         onRemove={remove}
         onStop={onStop}
@@ -162,7 +164,8 @@ const SearchDetail = ({
       <Switch
         loading={loading && <LoaderSegment />}
         searching={
-          !isComplete && (
+          !isComplete &&
+          !search.isWishlist && (
             <LoaderSegment>
               {state === 'InProgress'
                 ? `Found ${fileCount} files ${

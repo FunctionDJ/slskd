@@ -103,20 +103,24 @@ const Searches = ({ server } = {}) => {
 
   // create a new search, and optionally navigate to it to display the details
   // we do this if the user clicks the search icon, or repeats an existing search
-  const create = async ({ navigate = false, search } = {}) => {
+  const create = async ({
+    isWishlist = false,
+    navigate = false,
+    search,
+  } = {}) => {
     const ref = inputRef?.current?.inputRef?.current;
     const searchText = search || ref.value;
     const id = uuidv4();
 
     try {
       setCreating(true);
-      await library.create({ id, searchText });
+      await library.create({ id, isWishlist, searchText });
 
-      try {
+      if (isWishlist) toast.success('Added to wishlist');
+
+      if (ref) {
         ref.value = '';
         ref.focus();
-      } catch {
-        // we are probably repeating an existing search; the input isn't mounted.  no-op.
       }
 
       setCreating(false);
@@ -187,6 +191,9 @@ const Searches = ({ server } = {}) => {
         <SearchDetail
           creating={creating}
           disabled={!server?.isConnected}
+          onAddToWishlist={() =>
+            create({ isWishlist: true, search: searches[searchId].searchText })
+          }
           onCreate={create}
           onRemove={remove}
           onStop={stop}
@@ -204,6 +211,13 @@ const Searches = ({ server } = {}) => {
 
   inputRef?.current?.inputRef?.current.focus();
 
+  const wishlist = Object.values(searches).filter(
+    (search) => search.isWishlist,
+  );
+  const regular = Object.values(searches).filter(
+    (search) => !search.isWishlist,
+  );
+
   return (
     <>
       <Segment
@@ -220,6 +234,13 @@ const Searches = ({ server } = {}) => {
           action={
             <>
               <Button
+                aria-label="Add to wishlist"
+                disabled={creating}
+                icon="star"
+                onClick={() => create({ isWishlist: true })}
+                title="Add to wishlist"
+              />
+              <Button
                 disabled={creating || !server?.isConnected}
                 icon="plus"
                 onClick={create}
@@ -232,37 +253,45 @@ const Searches = ({ server } = {}) => {
             </>
           }
           className="search-input"
-          disabled={creating || !server?.isConnected}
+          disabled={creating}
           input={
             <input
               data-lpignore="true"
               placeholder={
-                server?.isConnected
-                  ? 'Search phrase'
-                  : 'Connect to server to perform a search'
+                server?.isConnected ? 'Search phrase' : 'Wishlist phrase'
               }
               type="search"
             />
           }
           loading={creating}
-          onKeyUp={(keyUpEvent) => (keyUpEvent.key === 'Enter' ? create() : '')}
+          onKeyUp={(event) => {
+            if (event.key === 'Enter' && server?.isConnected) create();
+          }}
           placeholder="Search phrase"
           ref={inputRef}
           size="big"
         />
       </Segment>
-      {Object.keys(searches).length === 0 ? (
+      {wishlist.length > 0 && (
+        <SearchList
+          isWishlist
+          onRemove={remove}
+          searches={wishlist}
+        />
+      )}
+      {Object.keys(searches).length === 0 && (
         <PlaceholderSegment
           caption="No searches to display"
           icon="search"
         />
-      ) : (
+      )}
+      {regular.length > 0 && (
         <SearchList
           connecting={connecting}
           error={error}
           onRemove={remove}
           onStop={stop}
-          searches={searches}
+          searches={regular}
         />
       )}
     </>

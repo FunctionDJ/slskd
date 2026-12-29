@@ -54,6 +54,7 @@ const SearchDetailHeader = ({
   disabled,
   loaded,
   loading,
+  onAddToWishlist,
   onCreate,
   onRemove,
   onStop,
@@ -64,7 +65,8 @@ const SearchDetailHeader = ({
   const isSmallScreen = useMediaQuery({ query: '(max-width: 899px)' });
   const isTinyScreen = useMediaQuery({ query: '(max-width: 684px)' });
 
-  const { isComplete, searchText, state } = search;
+  const { searchText, state } = search;
+  const isComplete = search.isComplete || search.isWishlist;
   const working = loading || creating || removing || stopping;
 
   const stopOrRemove = () => {
@@ -87,6 +89,17 @@ const SearchDetailHeader = ({
         <Header>
           <SearchStatusIcon state={state} />
           {searchText}
+          {!search.isWishlist && (
+            <Button
+              aria-label="Add to wishlist"
+              basic
+              compact
+              disabled={working}
+              icon="star outline"
+              onClick={onAddToWishlist}
+              title="Add to wishlist"
+            />
+          )}
         </Header>
         {!isTinyScreen && (
           <div className="search-detail-header-buttons">
@@ -113,6 +126,15 @@ const SearchDetailHeader = ({
           </div>
         )}
       </Segment>
+      {search.isWishlist && (
+        <Segment>
+          {search.endedAt
+            ? `Last checked: ${new Date(search.endedAt).toLocaleString()}.`
+            : 'Waiting for the first wishlist search.'}{' '}
+          slskd checks one wishlist entry at a time while connected. Delete this
+          entry to stop searching and remove its results.
+        </Segment>
+      )}
       {isTinyScreen && (
         <Segment>
           <RefreshButton

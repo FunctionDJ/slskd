@@ -51,6 +51,8 @@ namespace slskd.Search
         [NotMapped]
         public bool IsComplete => State.HasFlag(SearchStates.Completed);
 
+        public bool IsWishlist { get; init; }
+
         public int LockedFileCount { get; set; }
         public int ResponseCount { get; set; }
 

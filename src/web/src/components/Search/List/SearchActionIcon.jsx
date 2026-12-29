@@ -12,7 +12,7 @@ const SearchActionIcon = ({ loading, onRemove, onStop, search, ...props }) => {
     );
   }
 
-  if (search.state.includes('Completed')) {
+  if (search.isWishlist || search.state.includes('Completed')) {
     return (
       <Icon
         color="red"

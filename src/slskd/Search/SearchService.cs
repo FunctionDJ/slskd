@@ -57,6 +57,20 @@ namespace slskd.Search
     public interface ISearchService
     {
         /// <summary>
+        ///     Saves a recurring search without requiring an active connection.
+        /// </summary>
+        /// <param name="id">The unique identifier for the search.</param>
+        /// <param name="searchText">The phrase to search for.</param>
+        /// <returns>The saved wishlist entry.</returns>
+        Task<Search> AddToWishlistAsync(Guid id, string searchText);
+
+        /// <summary>
+        ///     Checks the least recently searched phrase when the server interval permits.
+        /// </summary>
+        /// <returns>The operation context.</returns>
+        Task CheckWishlistAsync();
+
+        /// <summary>
         ///     Deletes the specified search.
         /// </summary>
         /// <param name="search">The search to delete.</param>
@@ -118,6 +132,8 @@ namespace slskd.Search
     /// </summary>
     public class SearchService : ISearchService
     {
+        private volatile bool wishlistEmpty;
+
         /// <summary>
         ///     Initializes a new instance of the <see cref="SearchService"/> class.
         /// </summary>
@@ -125,16 +141,19 @@ namespace slskd.Search
         /// <param name="optionsMonitor"></param>
         /// <param name="soulseekClient"></param>
         /// <param name="contextFactory">The database context to use.</param>
+        /// <param name="timeProvider">The clock used to schedule wishlist searches.</param>
         public SearchService(
             IHubContext<SearchHub> searchHub,
             IOptionsMonitor<Options> optionsMonitor,
             ISoulseekClient soulseekClient,
-            IDbContextFactory<SearchDbContext> contextFactory)
+            IDbContextFactory<SearchDbContext> contextFactory,
+            TimeProvider timeProvider = null)
         {
             SearchHub = searchHub;
             OptionsMonitor = optionsMonitor;
             Client = soulseekClient;
             ContextFactory = contextFactory;
+            TimeProvider = timeProvider ?? TimeProvider.System;
         }
 
         private ConcurrentDictionary<Guid, CancellationTokenSource> CancellationTokens { get; }
@@ -145,6 +164,92 @@ namespace slskd.Search
         private ILogger Log { get; set; } = Serilog.Log.ForContext<Application>();
         private IOptionsMonitor<Options> OptionsMonitor { get; }
         private IHubContext<SearchHub> SearchHub { get; set; }
+        private TimeProvider TimeProvider { get; }
+        private SemaphoreSlim WishlistLock { get; } = new(1, 1);
+        private DateTime LastWishlistSearch { get; set; }
+
+        /// <inheritdoc/>
+        public async Task<Search> AddToWishlistAsync(Guid id, string searchText)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(searchText);
+            var query = SearchQuery.FromText(string.Join(' ', searchText.Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+            if (!query.Terms.Any(term => term.Length > 1))
+            {
+                throw new ArgumentException("Enter at least one search term with two or more characters.", nameof(searchText));
+            }
+
+            using var context = ContextFactory.CreateDbContext();
+            if (context.Searches.Any(s => s.Id == id || (s.IsWishlist && EF.Functions.Collate(s.SearchText, "NOCASE") == query.SearchText)))
+            {
+                throw new InvalidOperationException("This search is already on the wishlist or the search ID is in use.");
+            }
+
+            var search = new Search
+            {
+                Id = id,
+                IsWishlist = true,
+                SearchText = query.SearchText,
+                StartedAt = TimeProvider.GetUtcNow().UtcDateTime,
+                State = SearchStates.Queued,
+            };
+
+            context.Add(search);
+            context.SaveChanges();
+            wishlistEmpty = false;
+            await SearchHub.BroadcastCreateAsync(search);
+            return search;
+        }
+
+        /// <inheritdoc/>
+        public async Task CheckWishlistAsync()
+        {
+            if (wishlistEmpty || Program.IsRelayAgent || !Client.State.HasFlag(SoulseekClientStates.LoggedIn) ||
+                Client.ServerInfo?.WishlistInterval is not int interval || interval <= 0 || !WishlistLock.Wait(0))
+            {
+                return;
+            }
+
+            try
+            {
+                var now = TimeProvider.GetUtcNow().UtcDateTime;
+                if (now - LastWishlistSearch < TimeSpan.FromSeconds(interval))
+                {
+                    return;
+                }
+
+                using var context = ContextFactory.CreateDbContext();
+                wishlistEmpty = true;
+                var wish = context.Searches.Where(s => s.IsWishlist)
+                    .OrderBy(s => s.EndedAt)
+                    .ThenBy(s => s.StartedAt)
+                    .FirstOrDefault();
+
+                if (wish == null)
+                {
+                    return;
+                }
+
+                wishlistEmpty = false;
+                LastWishlistSearch = now;
+                await SearchWishlistEntryAsync(wish);
+                wish.EndedAt = TimeProvider.GetUtcNow().UtcDateTime;
+                context.SaveChanges();
+                await SearchHub.BroadcastUpdateAsync(wish);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                Log.Debug("Wishlist entry was removed during a search");
+            }
+            catch (Exception ex)
+            {
+                wishlistEmpty = false;
+                Log.Error(ex, "Failed to check wishlist: {Message}", ex.Message);
+            }
+            finally
+            {
+                WishlistLock.Release();
+            }
+        }
 
         /// <summary>
         ///     Deletes the specified search.
@@ -440,7 +545,7 @@ namespace slskd.Search
                 // and searches are guaranteed to be at least 60 minutes old by the time they can be pruned, they will
                 // be completed unless someone applied some rather dumb settings
                 var expired = context.Searches
-                    .Where(s => s.EndedAt.HasValue && s.EndedAt.Value < cutoffDateTime)
+                    .Where(s => !s.IsWishlist && s.EndedAt.HasValue && s.EndedAt.Value < cutoffDateTime)
                     .WithoutResponses()
                     .ToList();
 
@@ -457,6 +562,42 @@ namespace slskd.Search
             {
                 Log.Error(ex, "Failed to prune searches: {Message}", ex.Message);
                 throw;
+            }
+        }
+
+        private async Task SearchWishlistEntryAsync(Search wish)
+        {
+            try
+            {
+                var options = new SearchOptions();
+                var (search, responses) = await Client.SearchAsync(SearchQuery.FromText(wish.SearchText), SearchScope.Wishlist, options: options);
+                wish.State = search.State;
+                var matches = new List<Response>();
+                var fileCount = 0;
+                var peers = responses.Select(Response.FromSoulseekSearchResponse)
+                    .Concat(wish.Responses)
+                    .DistinctBy(r => r.Username)
+                    .Take(options.ResponseLimit);
+
+                foreach (var peer in peers)
+                {
+                    matches.Add(peer);
+                    fileCount += peer.FileCount + peer.LockedFileCount;
+                    if (fileCount >= options.FileLimit)
+                    {
+                        break;
+                    }
+                }
+
+                wish.Responses = matches;
+                wish.ResponseCount = matches.Count;
+                wish.FileCount = matches.Sum(r => r.FileCount);
+                wish.LockedFileCount = matches.Sum(r => r.LockedFileCount);
+            }
+            catch (Exception ex)
+            {
+                wish.State = SearchStates.Completed | SearchStates.Errored;
+                Log.Warning(ex, "Wishlist search for '{Query}' failed: {Message}", wish.SearchText, ex.Message);
             }
         }
     }

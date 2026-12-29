@@ -105,7 +105,9 @@ namespace slskd.Search.API
 
                 try
                 {
-                    search = await Searches.StartAsync(id, SearchQuery.FromText(request.SearchText), SearchScope.Network, request.ToSearchOptions());
+                    search = request.IsWishlist
+                        ? await Searches.AddToWishlistAsync(id, request.SearchText)
+                        : await Searches.StartAsync(id, SearchQuery.FromText(request.SearchText), SearchScope.Network, request.ToSearchOptions());
                     return Ok(search);
                 }
                 catch (Exception ex) when (ex is ArgumentException || ex is Soulseek.DuplicateTokenException)

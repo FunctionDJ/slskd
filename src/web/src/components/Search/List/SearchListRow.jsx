@@ -42,7 +42,11 @@ const SearchListRow = ({ onRemove, onStop, search }) => {
       </Table.Cell>
       <Table.Cell>{search.responseCount}</Table.Cell>
       <Table.Cell>
-        {search.endedAt ? new Date(search.endedAt).toLocaleTimeString() : '-'}
+        {search.endedAt
+          ? search.isWishlist
+            ? new Date(search.endedAt).toLocaleString()
+            : new Date(search.endedAt).toLocaleTimeString()
+          : '-'}
       </Table.Cell>
       <Table.Cell>
         <SearchActionIcon

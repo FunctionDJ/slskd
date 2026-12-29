@@ -5613,6 +5613,9 @@ components:
           type: boolean
           description: Gets or sets a value indicating whether responses are to be filtered. (Default = true).
           nullable: true
+        isWishlist:
+          type: boolean
+          description: Gets or sets whether to save the phrase for recurring wishlist searches using default search options.
         maximumPeerQueueLength:
           maximum: 2147483647
           minimum: 0

@@ -224,6 +224,7 @@ namespace slskd
 
             ConnectionWatchdog = connectionWatchdog;
 
+            Clock.EveryFiveSeconds += (_, _) => _ = Search.CheckWishlistAsync();
             Clock.EveryMinute += Clock_EveryMinute;
             Clock.EveryThirtySeconds += Clock_EveryThirtySeconds;
             Clock.EveryFiveMinutes += Clock_EveryFiveMinutes;
@@ -374,7 +375,7 @@ namespace slskd
                 when the search is complete, so when a search 'dangles' all responses have been lost. to avoid discrepancies,
                 we need to zero the response and file counts as well as set the state and EndedAt.
             */
-            var activeSearches = await Search.ListAsync(s => s.EndedAt == null || !s.State.HasFlag(SearchStates.Completed));
+            var activeSearches = await Search.ListAsync(s => !s.IsWishlist && (s.EndedAt == null || !s.State.HasFlag(SearchStates.Completed)));
 
             foreach (var search in activeSearches)
             {
