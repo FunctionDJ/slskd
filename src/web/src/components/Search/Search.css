@@ -112,17 +112,31 @@
 
 .search-detail-header-segment {
   margin-top: 15px !important;
-  height: 78px !important;
-  padding-top: 20px !important;
+  min-height: 78px;
   display: flex;
+  align-items: center;
 }
 
 .search-detail-header-segment > .header {
   font-weight: normal !important;
-  margin-top: 8px !important;
+  margin: 0 !important;
+  overflow-wrap: anywhere;
+}
+
+.search-wishlist-button {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 1.2rem;
+  padding: .5rem;
+}
+
+.search-wishlist-button:hover {
+  color: #e6a700;
 }
 
 .search-detail-header-buttons {
-  display: inline;
+  flex-shrink: 0;
   margin-left: auto;
 }

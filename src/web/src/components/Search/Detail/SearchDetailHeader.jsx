@@ -88,19 +88,20 @@ const SearchDetailHeader = ({
       >
         <Header>
           <SearchStatusIcon state={state} />
-          {searchText}
-          {!search.isWishlist && (
-            <Button
-              aria-label="Add to wishlist"
-              basic
-              compact
-              disabled={working}
-              icon="star outline"
-              onClick={onAddToWishlist}
-              title="Add to wishlist"
-            />
-          )}
+          <Header.Content>{searchText}</Header.Content>
         </Header>
+        {!search.isWishlist && (
+          <button
+            aria-label="Add to wishlist"
+            className="search-wishlist-button"
+            disabled={working}
+            onClick={onAddToWishlist}
+            title="Add to wishlist"
+            type="button"
+          >
+            <Icon name="star outline" />
+          </button>
+        )}
         {!isTinyScreen && (
           <div className="search-detail-header-buttons">
             <RefreshButton
